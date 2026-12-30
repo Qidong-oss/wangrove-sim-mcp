@@ -4,7 +4,16 @@
 
 Wangrove Sim MCP is an independent local MCP server that connects structured scene edits to native simulation runs and revision-scoped evidence. It is designed as a reusable execution layer for design and skill-planning agents, not a language model or a physics engine itself.
 
-## v0.1.0 — verified minimum
+## v0.1.1 — independent Form model checks
+
+`python examples/verify_forms.py` checks three exported two-arm lamp designs through
+the actual MCP stdio client. Supply an exported JSON file to check another batch.
+Each primitive MJCF is independently validated, compiled and stepped in native
+MuJoCo. An optional 24 Hz lamp trajectory adds inverse dynamics and gripper target
+checks. A short arm can compile successfully while missing its targets. See the
+[Form batch contract and evidence](docs/form-batch.md) for limits and measurements.
+
+## v0.1.0 — initial release
 
 - A local MCP server over stdio, with seven typed tools.
 - Bounded, versioned scene parameters, immutable revision history and persisted run records.
@@ -53,6 +62,8 @@ After installing, use the absolute Python path for your virtual environment and 
 | Tool | Function |
 |---|---|
 | `backend_status` | Report engine availability and limits. |
+| `form_batch_simulate` | Check up to 12 primitive MJCF models and optional lamp poses with MuJoCo. |
+| `form_batch_get` | Read one saved Form receipt with model and optional motion digests. |
 | `scene_create` | Create a scene with bounded SI-valued parameters. |
 | `scene_get` | Read the selected scene revision and its own evidence. |
 | `scene_patch` | Apply a parameter patch to the current revision without deleting prior revisions. |
@@ -60,7 +71,7 @@ After installing, use the absolute Python path for your virtual environment and 
 | `run_get` | Retrieve the immutable record of a particular run. |
 | `compare_runs` | Compare compatible runs and show changed inputs and measured differences. |
 
-Solver status `succeeded` means execution completed. `metrics.task_passed` describes whether the defined benchmark objective passed. `failed` and `unavailable` must not be treated as valid simulation evidence.
+Solver status `succeeded` means execution completed. For drop tests, `metrics.task_passed` describes whether the benchmark objective passed. Form receipts report measurements only. `failed` and `unavailable` must not be treated as valid simulation evidence.
 
 ## Example experiment
 
@@ -82,4 +93,4 @@ Both runs use the same seed, step count and solver. The bundled client makes thi
 
 万物生长仿真 MCP 是一套独立的机器人仿真执行接口。上层创作 Agent 可以通过工具创建场景、修改参数、选择物理引擎、执行仿真并比较证据。第一版重点打通 **场景修订 → 原生物理求解 → 失败记录 → 参数调整 → 独立复测**，不声称已完成机器人形态设计、技能训练、跨引擎等价验证或真机控制。
 
-后续才逐步增加三维资产和机器人模型、Isaac Sim GPU 工位、传感器、任务约束、批量物理实验和受控技能训练。
+v0.1.1 增加 Form 模型批量复核。工作台导出结构与轨迹后，运行 `python examples/verify_forms.py 批次.json`。服务通过原生 MuJoCo 分别编译模型，执行零输入积分。提供叠被灯关节轨迹时，还会逐帧复算驱动力矩、升降推力和夹点位置。求解完成仅说明求解器执行成功。叠被结果由工作台另验，实机控制未开放。

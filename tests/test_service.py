@@ -180,7 +180,7 @@ def test_mcp_tool_schema_and_call(tmp_path):
         tools = await mcp.list_tools()
         assert {tool.name for tool in tools} == {
             "backend_status", "scene_create", "scene_get", "scene_patch",
-            "simulation_run", "run_get", "compare_runs",
+            "simulation_run", "run_get", "compare_runs", "form_batch_simulate", "form_batch_get",
         }
         result = await mcp.call_tool("scene_create", {"name": "MCP in-process smoke"})
         # FastMCP returns (content_blocks, structured_result) for typed dict output.

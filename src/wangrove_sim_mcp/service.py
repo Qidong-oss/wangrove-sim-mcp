@@ -1,7 +1,8 @@
 """Local, revision-scoped scene and simulation evidence service.
 
-The service intentionally exposes only a bounded synthetic drop-test template;
-it never evaluates caller-supplied code, XML or paths. There is no robot control.
+The drop-test template accepts only bounded synthetic parameters. Form batches
+accept an allowlisted subset of primitive MJCF without paths, assets or plugins.
+There is no caller-supplied code or robot control.
 State is stored under a server-configured local directory. Run records are
 immutable and every scene change creates a new revision.
 
@@ -22,6 +23,8 @@ import tempfile
 from threading import RLock
 from typing import Any, Callable
 from uuid import uuid4
+
+from .backends import form_batch
 
 
 DEFAULT_PARAMETERS: dict[str, float] = {
@@ -170,7 +173,8 @@ class SimulationService:
         self.state_dir = Path(state_dir).expanduser().resolve()
         self.scene_dir = self.state_dir / "scenes"
         self.run_dir = self.state_dir / "runs"
-        for path in (self.state_dir, self.scene_dir, self.run_dir):
+        self.batch_dir = self.state_dir / "form_batches"
+        for path in (self.state_dir, self.scene_dir, self.run_dir, self.batch_dir):
             path.mkdir(parents=True, exist_ok=True, mode=0o700)
         self._lock = RLock()
         # Dependency injection is server-side only; callers never pass backend functions.
@@ -198,7 +202,48 @@ class SimulationService:
                     "engine": engine, "available": False, "status": "failed",
                     "reason": f"Backend status error ({type(exc).__name__}).",
                 }
-        return {"backends": backends, "template": TEMPLATE, "max_steps": MAX_STEPS}
+        return {
+            "backends": backends, "template": TEMPLATE, "max_steps": MAX_STEPS,
+            "form_batch": {
+                "engine": "mujoco", "max_models": form_batch.MAX_MODELS,
+                "max_steps": form_batch.MAX_STEPS, "max_xml_bytes": form_batch.MAX_XML,
+                "profile": "WG.FormPrimitives/1",
+            },
+        }
+
+    def form_batch_simulate(
+        self, models: list[dict[str, Any]], steps: int = 120,
+    ) -> dict[str, Any]:
+        """Pin each result to its own model digest, never to a drop-test revision."""
+        started = _now()
+        with self._lock:
+            rows = form_batch.simulate(models, steps)
+            batch_id = f"batch_{uuid4().hex}"
+            record = {
+                "batch_id": batch_id,
+                "profile": "WG.FormPrimitives/1",
+                "engine": "mujoco",
+                "simulation_only": True,
+                "evidence_scope": "passive-model-and-optional-inverse-dynamics",
+                "control": "zero",
+                "steps": steps,
+                "started_at": started,
+                "finished_at": _now(),
+                "results": rows,
+                "counts": {
+                    status: sum(r["status"] == status for r in rows)
+                    for status in ("succeeded", "failed", "unavailable", "rejected")
+                },
+            }
+            _atomic_json(self.batch_dir / (batch_id + ".json"), record)
+            return record
+
+    def form_batch_get(self, batch_id: str) -> dict[str, Any]:
+        with self._lock:
+            record = _read_json(self.batch_dir / (_identifier(batch_id, "batch") + ".json"))
+            if record.get("batch_id") != batch_id or record.get("profile") != "WG.FormPrimitives/1":
+                raise ValueError("Invalid Form batch record.")
+            return record
 
     def _scene_path(self, scene_id: str) -> Path:
         return self.scene_dir / (_identifier(scene_id, "scene") + ".json")

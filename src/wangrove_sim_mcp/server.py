@@ -20,7 +20,7 @@ def create_server(service: SimulationService | None = None) -> FastMCP:
         "Wangrove Sim MCP",
         instructions=(
             "Use bounded synthetic scene tools, not arbitrary code or hardware. "
-            "Always supply an explicit scene revision when simulating. Scene edits "
+            "Supply a revision for drop tests. Form batches check models and optional poses. Scene edits "
             "invalidate prior evidence for the new revision. Treat failed/unavailable "
             "runs as unverified, and successful runs only as simulated evidence."
         ),
@@ -85,6 +85,27 @@ def create_server(service: SimulationService | None = None) -> FastMCP:
         Refuse comparisons for incomplete or incompatible evidence.
         """
         return service.compare_runs(baseline_run_id, candidate_run_id)
+
+    @mcp.tool(annotations=local_write)
+    def form_batch_simulate(
+        models: list[dict[str, Any]], steps: StrictInt = 120,
+    ) -> dict[str, Any]:
+        """Run 1..12 primitive Form MJCF models for 1..1000 zero-input MuJoCo steps.
+
+        Each model requires id (unique ASCII letters/digits/_/- up to 64)
+        and xml (inline primitive MJCF up to 64 KiB). Lamp models may include
+        trajectory (108x9 joint poses at 24 Hz) and targets (108x3 right gripper
+        positions in meters, left mirrored across y=0) for an additional inverse
+        dynamics and reach check. No assets, paths, plugins,
+        code, external loads or hardware. Each result fingerprints the input.
+        Completion means solver execution, never task success. Check the metrics.
+        """
+        return service.form_batch_simulate(models, steps)
+
+    @mcp.tool(annotations=read_only)
+    def form_batch_get(batch_id: str) -> dict[str, Any]:
+        """Recover one immutable Form receipt by batch ID; input XML is not stored."""
+        return service.form_batch_get(batch_id)
 
     return mcp
 

@@ -17,7 +17,7 @@ from mcp.client.stdio import stdio_client
 _ROOT = Path(__file__).resolve().parents[1]
 _EXPECTED_TOOLS = {
     "backend_status", "scene_create", "scene_get", "scene_patch",
-    "simulation_run", "run_get", "compare_runs",
+    "simulation_run", "run_get", "compare_runs", "form_batch_simulate", "form_batch_get",
 }
 
 
@@ -157,6 +157,37 @@ class TestMCPStdio(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await self.call(session, "run_get", run_id=second["run_id"]), second)
                 final_scene = await self.call(session, "scene_get", scene_id=scene_id)
                 self.assertEqual(final_scene["revision"], candidate_revision)
+
+    async def test_native_lamp_forms(self):
+        batch = json.loads((_ROOT / "examples/lamp-models.json").read_text(encoding="utf-8"))
+        with TemporaryDirectory(prefix="wangrove-lamp-") as state_dir:
+            async with _client(state_dir) as session:
+                await self.assert_rejected(session, "form_batch_simulate", models=[], steps=1)
+                receipt = await self.call(session, "form_batch_simulate", **batch)
+                self.assertTrue(receipt["simulation_only"])
+                self.assertEqual(receipt["steps"], 120)
+                recovered = await self.call(session, "form_batch_get", batch_id=receipt["batch_id"])
+                self.assertEqual(recovered, receipt)
+                if find_spec("mujoco") is None:
+                    self.assertEqual(receipt["counts"]["unavailable"], 3)
+                    self.skipTest("Native MuJoCo not installed.")
+                self.assertEqual(receipt["counts"]["succeeded"], 3, receipt)
+                metrics = {r["id"]: r["metrics"] for r in receipt["results"]}
+                self.assertEqual(set(metrics), {"compact", "ballast", "outrigger"})
+                for row in metrics.values():
+                    self.assertEqual(row["dofs"], 9)
+                    self.assertEqual(row["actuators"], 9)
+                    self.assertEqual(row["solver_warnings"], 0)
+                    self.assertEqual(row["trajectory_frames"], 108)
+                    self.assertGreater(row["peak_lift_N"], 1)
+                    self.assertGreater(row["peak_torque_Nm"], 1)
+                # All solver runs completed; only the short arm misses its targets.
+                self.assertGreater(metrics["compact"]["max_grip_error_m"], .30)
+                self.assertGreater(metrics["compact"]["capacity_exceeded_frames"], 0)
+                for name in ("ballast", "outrigger"):
+                    self.assertLess(metrics[name]["max_grip_error_m"], 1e-6)
+                    self.assertEqual(metrics[name]["outside_joint_range_frames"], 0)
+                    self.assertEqual(metrics[name]["capacity_exceeded_frames"], 0)
 
     async def test_isaac_optional_backend(self):
         with TemporaryDirectory(prefix="wangrove-stdio-test-") as state_dir:
