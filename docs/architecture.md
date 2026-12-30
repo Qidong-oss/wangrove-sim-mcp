@@ -21,6 +21,16 @@ Compare evidence -> caller proposes a new revision -> rerun
 - Each run stores its inputs, seed, planned step count, solver identity/version, metrics and outcome. Comparison is restricted to compatible evidence. Equivalence between distinct engines has to be experimentally checked, not assumed.
 - A local process is owned by its caller. v0.1 is not a remotely accessible multi-tenant service. A future HTTP deployment must add authentication, tenant isolation, quotas, job cancellation and storage policy prior to exposure. Never make arbitrary shell/Python execution an MCP tool.
 
+## Form model batches
+
+[Form checks](form-batch.md) use a separate receipt store. Each exported model
+and its optional motion have their own digests. No caller path, mesh, plugin or
+script is accepted. The service rebuilds allowlisted XML, runs each item in a
+short-lived worker with a timeout, and records failures alongside successful
+solver returns. The scene revision and comparison API continues to apply to
+drop tests only. This release does not add remote serving, fabrication output,
+a cloth solver or hardware control.
+
 ## Initial scientific experiment
 
 A small sphere is dropped under gravity toward a marked target region on a work surface. This is a real rigid-body test of solver execution and an intentionally simple model. It is not a robot, a scoop, a fluid/cloth solver, or a granular material simulation. A first placement misses the target; an edited placement meets the target condition if the measured final state passes the declared criterion. See the actual tests and raw measurements.

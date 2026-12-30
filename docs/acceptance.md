@@ -55,3 +55,7 @@ planning or optimization.
   may be treated as a successful physical run.
 - The repository v0.1 is a local simulation service; no physical robot deployment
   or production web integration is exercised by these acceptance tests.
+
+## Additional v0.1.1 acceptance
+
+The [Form batch checks](form-batch.md) cover native compilation, passive integration, inverse dynamics, model identity and a deliberate short-arm reach failure. Run `python -m pytest -q` with the native backend installed, then `python examples/verify_forms.py`. Native skips do not qualify as passes.
