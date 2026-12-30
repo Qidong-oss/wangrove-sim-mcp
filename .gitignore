@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.dist/
+build/
+dist/
+*.egg-info/
+.wangrove-sim/
+.env
+.env.*
+
+.wangrove-sim-mcp/
+local-evidence/

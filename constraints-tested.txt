@@ -1,0 +1,4 @@
+# Direct dependency versions verified for the v0.1.0 reference environment.
+mcp==1.30.0
+mujoco==4.2.0
+pytest==9.2.0
